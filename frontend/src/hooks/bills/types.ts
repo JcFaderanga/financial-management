@@ -13,6 +13,13 @@ export type BillRecord = {
     created_at: string;
 };
 
+export type BulkBill = {
+    name: string;
+    amount: number;
+    dateCreated: string | null;
+    dueDate: string | null;
+};
+
 export type BillInsert = Omit<BillRecord, 'id' | 'created_at'>;
 
 export type BillUpdate = Partial<

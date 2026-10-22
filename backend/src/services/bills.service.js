@@ -37,6 +37,21 @@ export const insertBill = async ({ accessToken, userId, bill }) => {
   return data;
 };
 
+export const bulkInsertBills = async ({ accessToken, bills }) => {
+  const { data, error } = await getAuthenticatedClient(accessToken)
+    .rpc('bulk_insert_bills', { p_bills: bills });
+
+  if (error) {
+    throwServiceError('bulk create', error);
+  }
+
+  if (data !== bills.length) {
+    throw new AppError('Bulk bill import did not insert every bill', 502, 'BILLS_BULK_INSERT_ERROR');
+  }
+
+  return data;
+};
+
 export const updateBills = async ({ accessToken, userId, ids, updates }) => {
   const { data, error } = await getAuthenticatedClient(accessToken)
     .from('bills')

@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FaPlus } from 'react-icons/fa';
+import { FaPlus, FaUpload } from 'react-icons/fa';
 import NumberFlow from '@/components/UI/NumberFlow';
 import useDocumentTitle from '@/hooks/document/useDocTitle';
 import useDeleteBill from '@/hooks/bills/useDeleteBill';
 import useFetchBills from '@/hooks/bills/useFetchBills';
 import useFetchBillMonths from '@/hooks/bills/useFetchBillMonths';
 import useInsertBill from '@/hooks/bills/useInsertBill';
+import useBulkInsertBills from '@/hooks/bills/useBulkInsertBills';
 import useUpdateBill from '@/hooks/bills/useUpdateBill';
-import type { BillInsert, BillRecord, BillUpdate } from '@/hooks/bills/types';
+import type { BillInsert, BillRecord, BillUpdate, BulkBill } from '@/hooks/bills/types';
 import { AccountType } from '@/types/AccountTypes';
 import { useAccountStore, useAmountHidden } from '@/store/useAccountStore';
 // import { BankAccount } from '@/utils/BankAccountFormula';
 import BillFormModal from './modals/BillFormModal';
+import BulkBillUploadModal from './modals/BulkBillUploadModal';
 import DeleteBillModal from './modals/DeleteBillModal';
 import PaymentModal from './modals/PaymentModal';
 import type { Bill, BillDisplayStatus, BillFormValues, BillStatus } from './types';
@@ -155,6 +157,7 @@ const {
     fetchBillMonths,
 } = useFetchBillMonths();
 const { insertBill, loading: insertingBill } = useInsertBill();
+const { insertBills, loading: importingBills } = useBulkInsertBills();
 const { updateBill, loading: updatingBill } = useUpdateBill();
 const { deleteBill, loading: deletingBill } = useDeleteBill();
 const bills = useMemo(() => billRecords.map(toBill), [billRecords]);
@@ -173,6 +176,7 @@ const [billForm, setBillForm] = useState<BillFormValues>({
 const [formError, setFormError] = useState('');
 const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 const [showBillModal, setShowBillModal] = useState(false);
+const [showBulkUploadModal, setShowBulkUploadModal] = useState(false);
 const [editingBillId, setEditingBillId] = useState<string | null>(null);
 const [deleteTarget, setDeleteTarget] = useState<Bill | null>(null);
 const [bulkDeleteIds, setBulkDeleteIds] = useState<string[]>([]);
@@ -365,6 +369,27 @@ const refreshAfterMutation = async (monthKey: string) => {
     if (!records) {
         setNotice({ type: 'error', text: 'The bill was saved, but the table could not be refreshed.' });
     }
+};
+
+const openBulkUploadModal = () => {
+    setNotice(null);
+    setShowBulkUploadModal(true);
+};
+
+const importBills = async (newBills: BulkBill[]) => {
+    const result = await insertBills(newBills);
+    if (result.failed.length > 0) {
+        return result;
+    }
+
+    if (result.inserted !== newBills.length) {
+        throw new Error('The server did not confirm importing every bill.');
+    }
+
+    setShowBulkUploadModal(false);
+    setNotice({ type: 'success', text: `${result.inserted} bills imported.` });
+    await refreshAfterMutation(selectedMonth);
+    return result;
 };
 
 const closeBillModal = () => {
@@ -696,16 +721,25 @@ return (
             <button
                 type="button"
                 onClick={openCreateBillModal}
-                disabled={insertingBill || updatingBill || deletingBill}
+                disabled={insertingBill || importingBills || updatingBill || deletingBill}
                 className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-600"
             >
                 <FaPlus size={12} />
             Add Bill
             </button>
+            <button
+                type="button"
+                onClick={openBulkUploadModal}
+                disabled={insertingBill || importingBills || updatingBill || deletingBill}
+                className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-blue-500 px-4 py-2 text-sm font-semibold text-blue-600 transition hover:bg-blue-500/10 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400"
+            >
+                <FaUpload size={12} />
+                Bulk Upload
+            </button>
             <select
             aria-label="Bulk actions"
             value=""
-            disabled={selectedVisibleBillIds.length === 0 || insertingBill || updatingBill || deletingBill}
+            disabled={selectedVisibleBillIds.length === 0 || insertingBill || importingBills || updatingBill || deletingBill}
             onChange={(event) => {
                 if (event.target.value === 'update') openBulkPaymentModal();
                 if (event.target.value === 'delete') openBulkDeleteConfirmation();
@@ -852,6 +886,14 @@ return (
                 }
             }}
             onSave={saveBill}
+        />
+    )}
+
+    {showBulkUploadModal && (
+        <BulkBillUploadModal
+            loading={importingBills}
+            onClose={() => setShowBulkUploadModal(false)}
+            onImport={importBills}
         />
     )}
 

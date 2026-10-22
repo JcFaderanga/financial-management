@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   createBill,
+  createBulkBills,
   listBillMonthOptions,
   listBills,
   listMonthlyBillTotals,
@@ -11,6 +12,7 @@ import { requireAuth } from '../middleware/requireAuth.js';
 import { validate } from '../middleware/validate.js';
 import {
   billsQuerySchema,
+  bulkInsertBillsSchema,
   deleteBillsSchema,
   insertBillSchema,
   updateBillsSchema,
@@ -23,6 +25,7 @@ router.get('/month-options', listBillMonthOptions);
 router.get('/monthly-totals', listMonthlyBillTotals);
 router.get('/', validate(billsQuerySchema, 'query'), listBills);
 router.post('/', validate(insertBillSchema), createBill);
+router.post('/bulk', validate(bulkInsertBillsSchema), createBulkBills);
 router.patch('/', validate(updateBillsSchema), patchBills);
 router.delete('/', validate(deleteBillsSchema), removeBills);
 

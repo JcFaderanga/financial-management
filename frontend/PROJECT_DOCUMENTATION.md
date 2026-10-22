@@ -58,6 +58,8 @@ Versions below are the declared versions or ranges in the corresponding package 
 | Zustand | ^5.0.6 | Local state for sessions, accounts, spending, and UI |
 | `@supabase/supabase-js` | ^2.118.0 | Direct frontend access to Supabase auth, PostgreSQL, and RPCs |
 | Axios | ^1.20.0 | HTTP client for calls to the backend API |
+| PapaParse | ^5.7.0 | Browser CSV parsing for bulk bill uploads |
+| SheetJS (`xlsx`) | 0.20.3 | Browser Excel parsing for bulk bill uploads |
 | Chart.js / `react-chartjs-2` | ^4.5.1 / ^5.3.1 | Financial charts and their React components |
 | date-fns | ^4.1.0 | Date formatting and date-range logic |
 | react-icons | ^5.5.0 | Icons across navigation, wallet, and auth UI |
@@ -325,6 +327,9 @@ Important business logic is performed in SQL functions, specifically the monthly
 - `sql/analytics.sql`
 
 This function validates `p_owner`, checks `auth.uid()`, and returns monthly totals for total incoming and outgoing cash. The front end calls it with `supabase.rpc('get_monthly_cash_flow', { p_owner: user.id })`.
+
+Bulk bill imports require the `bulk_insert_bills` database function. Apply [`backend/sql/bulk_insert_bills.sql`](../backend/sql/bulk_insert_bills.sql) to the Supabase project before enabling the bulk upload API; it performs the inserts atomically for the authenticated user.
+Bulk upload templates use the columns `bill name`, `bill amount`, `date created`, and `due date`. CSV dates are ISO `YYYY-MM-DD` values; Excel templates format both date columns as dates.
 
 ### Authentication flow
 Auth flow is implemented as follows:

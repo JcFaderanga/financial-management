@@ -8,7 +8,9 @@ export const errorHandler = (err, _req, res, next) => {
   const error =
     err?.type === 'entity.parse.failed'
       ? new AppError('Invalid JSON', 400, 'INVALID_JSON')
-      : err;
+      : err?.type === 'entity.too.large'
+        ? new AppError('Request body is too large', 413, 'PAYLOAD_TOO_LARGE')
+        : err;
 
   if (!(error instanceof AppError)) {
     console.error(error);
