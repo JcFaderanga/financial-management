@@ -14,6 +14,7 @@ import { useAccountStore, useAmountHidden } from '@/store/useAccountStore';
 // import { BankAccount } from '@/utils/BankAccountFormula';
 import BillFormModal from './modals/BillFormModal';
 import BulkBillUploadModal from './modals/BulkBillUploadModal';
+import BulkBillDateModal, { type BulkBillDateField } from './modals/BulkBillDateModal';
 import DeleteBillModal from './modals/DeleteBillModal';
 import PaymentModal from './modals/PaymentModal';
 import type { Bill, BillDisplayStatus, BillFormValues, BillStatus } from './types';
@@ -177,6 +178,7 @@ const [formError, setFormError] = useState('');
 const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 const [showBillModal, setShowBillModal] = useState(false);
 const [showBulkUploadModal, setShowBulkUploadModal] = useState(false);
+const [bulkDateField, setBulkDateField] = useState<BulkBillDateField | null>(null);
 const [editingBillId, setEditingBillId] = useState<string | null>(null);
 const [deleteTarget, setDeleteTarget] = useState<Bill | null>(null);
 const [bulkDeleteIds, setBulkDeleteIds] = useState<string[]>([]);
@@ -645,10 +647,43 @@ const openBulkPaymentModal = () => {
     openPaymentModal(selectedVisibleBillIds, null, 'bulk');
 };
 
+const openBulkDateModal = (field: BulkBillDateField) => {
+    if (selectedVisibleBillIds.length === 0) return;
+    setBulkDateField(field);
+    setNotice(null);
+};
+
+const updateSelectedBillDates = async (value: string) => {
+    if (!bulkDateField || selectedVisibleBillIds.length === 0) return;
+
+    const date = getValidDateValue(value);
+    if (!date) {
+        throw new Error('Enter a valid date.');
+    }
+
+    const numericIds = selectedVisibleBillIds.map(Number);
+    if (numericIds.some((id) => !Number.isSafeInteger(id))) {
+        throw new Error('One or more selected bills have an invalid ID.');
+    }
+
+    const field = bulkDateField;
+    await updateBill(numericIds, { [field]: date });
+    setBulkDateField(null);
+    setNotice({
+        type: 'success',
+        text: `${field === 'bill_group_date' ? 'Date created' : field === 'due_date' ? 'Due date' : 'Paid date'} updated for ${numericIds.length} ${numericIds.length === 1 ? 'bill' : 'bills'}.`,
+    });
+    await refreshAfterMutation(field === 'bill_group_date' ? getMonthKey(date) : selectedMonth);
+};
+
 const editingBill = editingBillId ? bills.find((bill) => bill.id === editingBillId) ?? null : null;
 const editingBillDisplayStatus = editingBill
     ? getBillDisplayStatus({ ...editingBill, dueDate: billForm.dueDate }, todayValue)
     : null;
+const paidDateBulkActionError = bulkDateField === 'paid_date'
+    && bills.some((bill) => selectedVisibleBillIds.includes(bill.id) && (bill.status !== 'paid' || !bill.paidDate))
+    ? 'Deselect selected bill with upaid status'
+    : undefined;
 
 return (
     <div className="p-4 pb-20 dark:text-white">
@@ -742,12 +777,18 @@ return (
             disabled={selectedVisibleBillIds.length === 0 || insertingBill || importingBills || updatingBill || deletingBill}
             onChange={(event) => {
                 if (event.target.value === 'update') openBulkPaymentModal();
+                if (event.target.value === 'paid-date') openBulkDateModal('paid_date');
+                if (event.target.value === 'created-date') openBulkDateModal('bill_group_date');
+                if (event.target.value === 'due-date') openBulkDateModal('due_date');
                 if (event.target.value === 'delete') openBulkDeleteConfirmation();
             }}
             className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-dark disabled:cursor-not-allowed disabled:opacity-50 dark:border-light-dark dark:bg-medium-dark dark:text-white"
             >
                 <option value="" disabled>Bulk actions</option>
                 <option value="update">Update Status</option>
+                <option value="paid-date">Update Paid Date</option>
+                <option value="created-date">Update Date Created</option>
+                <option value="due-date">Update Due Date</option>
                 <option value="delete">Delete Bills</option>
             </select>
         </div>
@@ -894,6 +935,17 @@ return (
             loading={importingBills}
             onClose={() => setShowBulkUploadModal(false)}
             onImport={importBills}
+        />
+    )}
+
+    {bulkDateField && (
+        <BulkBillDateModal
+            field={bulkDateField}
+            selectedCount={selectedVisibleBillIds.length}
+            loading={updatingBill}
+            disabledMessage={paidDateBulkActionError}
+            onClose={() => setBulkDateField(null)}
+            onSave={updateSelectedBillDates}
         />
     )}
 
