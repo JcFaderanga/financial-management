@@ -15,9 +15,11 @@ import { useAccountStore, useAmountHidden } from '@/store/useAccountStore';
 import BillFormModal from './modals/BillFormModal';
 import BulkBillUploadModal from './modals/BulkBillUploadModal';
 import BulkBillDateModal, { type BulkBillDateField } from './modals/BulkBillDateModal';
+import CopyBillsModal from './modals/CopyBillsModal';
 import DeleteBillModal from './modals/DeleteBillModal';
 import PaymentModal from './modals/PaymentModal';
 import type { Bill, BillDisplayStatus, BillFormValues, BillStatus } from './types';
+import { getCopyDateCreated } from './copyBills';
 
 type SortKey = 'name' | 'amount' | 'dueDate' | 'paidDate' | 'dateCreated';
 type SortDirection = 'asc' | 'desc';
@@ -165,6 +167,7 @@ const bills = useMemo(() => billRecords.map(toBill), [billRecords]);
 const [todayValue, setTodayValue] = useState(getLocalTodayValue);
 const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey());
 const [selectedBillIds, setSelectedBillIds] = useState<string[]>([]);
+const [copyDateCreated, setCopyDateCreated] = useState(getLocalTodayValue);
 const [sortKey, setSortKey] = useState<SortKey>('name');
 const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 const [billForm, setBillForm] = useState<BillFormValues>({
@@ -178,6 +181,7 @@ const [formError, setFormError] = useState('');
 const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 const [showBillModal, setShowBillModal] = useState(false);
 const [showBulkUploadModal, setShowBulkUploadModal] = useState(false);
+const [showCopyBillsModal, setShowCopyBillsModal] = useState(false);
 const [bulkDateField, setBulkDateField] = useState<BulkBillDateField | null>(null);
 const [editingBillId, setEditingBillId] = useState<string | null>(null);
 const [deleteTarget, setDeleteTarget] = useState<Bill | null>(null);
@@ -232,6 +236,14 @@ const monthOptions = useMemo(() => {
     });
 }, [availableMonths]);
 
+const copyMonthOptions = useMemo(() => {
+    const currentMonth = getMonthKey(todayValue);
+    const nextMonthDate = getMonthDate(currentMonth);
+    nextMonthDate.setMonth(nextMonthDate.getMonth() + 1);
+    const nextMonth = `${nextMonthDate.getFullYear()}-${String(nextMonthDate.getMonth() + 1).padStart(2, '0')}`;
+    return [currentMonth, nextMonth].filter((monthKey) => monthKey !== selectedMonth);
+}, [selectedMonth, todayValue]);
+
 useEffect(() => {
     if (!monthOptions.includes(selectedMonth)) {
     setSelectedMonth(monthOptions[0] ?? getCurrentMonthKey());
@@ -275,6 +287,10 @@ const visibleBillIds = useMemo(() => visibleBills.map((bill) => bill.id), [visib
 const selectedVisibleBillIds = useMemo(
     () => selectedBillIds.filter((id) => visibleBillIds.includes(id)),
     [selectedBillIds, visibleBillIds],
+);
+const selectedVisibleBills = useMemo(
+    () => visibleBills.filter((bill) => selectedVisibleBillIds.includes(bill.id)),
+    [selectedVisibleBillIds, visibleBills],
 );
 const allVisibleBillsSelected = visibleBills.length > 0 && selectedVisibleBillIds.length === visibleBills.length;
 const someVisibleBillsSelected = selectedVisibleBillIds.length > 0;
@@ -653,6 +669,51 @@ const openBulkDateModal = (field: BulkBillDateField) => {
     setNotice(null);
 };
 
+const openCopyBillsModal = () => {
+    if (selectedVisibleBillIds.length === 0) return;
+    setNotice(null);
+    setCopyDateCreated(getLocalTodayValue());
+    setShowCopyBillsModal(true);
+};
+
+const copySelectedBills = async (targetMonth: string) => {
+    if (!copyMonthOptions.includes(targetMonth)) {
+        throw new Error('Choose the current month or the next month.');
+    }
+
+    if (selectedVisibleBills.length === 0) {
+        throw new Error('Select at least one bill to copy.');
+    }
+
+    const targetDateCreated = getCopyDateCreated(copyDateCreated, targetMonth);
+    if (!targetDateCreated) {
+        throw new Error('Unable to set Date Created in the target month.');
+    }
+
+    const copiedBills: BulkBill[] = selectedVisibleBills.map((bill) => ({
+        name: bill.name,
+        amount: bill.amount,
+        dateCreated: targetDateCreated,
+        dueDate: null,
+    }));
+
+    const result = await insertBills(copiedBills);
+    if (result.failed.length > 0) {
+        throw new Error(result.failed.map(({ row, reason }) => `Bill ${row}: ${reason}`).join(' '));
+    }
+    if (result.inserted !== copiedBills.length) {
+        throw new Error('The server did not confirm copying every bill.');
+    }
+
+    setShowCopyBillsModal(false);
+    setSelectedBillIds([]);
+    setNotice({
+        type: 'success',
+        text: `${result.inserted} ${result.inserted === 1 ? 'bill' : 'bills'} copied for ${getMonthLabel(targetMonth)}.`,
+    });
+    await refreshAfterMutation(targetMonth);
+};
+
 const updateSelectedBillDates = async (value: string) => {
     if (!bulkDateField || selectedVisibleBillIds.length === 0) return;
 
@@ -743,7 +804,19 @@ return (
         }`}
         role={notice.type === 'success' ? 'status' : 'alert'}
         >
-        {notice.text}
+        <div className="flex items-center justify-between gap-3">
+            <span>{notice.text}</span>
+            {notice.type === 'success' && (
+                <button
+                    type="button"
+                    onClick={() => setNotice(null)}
+                    aria-label="Dismiss notification"
+                    className="cursor-pointer rounded px-1 text-base font-semibold leading-none hover:bg-green-500/10"
+                >
+                    ×
+                </button>
+            )}
+        </div>
         </div>
     )}
 
@@ -780,6 +853,7 @@ return (
                 if (event.target.value === 'paid-date') openBulkDateModal('paid_date');
                 if (event.target.value === 'created-date') openBulkDateModal('bill_group_date');
                 if (event.target.value === 'due-date') openBulkDateModal('due_date');
+                if (event.target.value === 'copy') openCopyBillsModal();
                 if (event.target.value === 'delete') openBulkDeleteConfirmation();
             }}
             className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-dark disabled:cursor-not-allowed disabled:opacity-50 dark:border-light-dark dark:bg-medium-dark dark:text-white"
@@ -789,6 +863,7 @@ return (
                 <option value="paid-date">Update Paid Date</option>
                 <option value="created-date">Update Date Created</option>
                 <option value="due-date">Update Due Date</option>
+                <option value="copy">Copy bills</option>
                 <option value="delete">Delete Bills</option>
             </select>
         </div>
@@ -949,6 +1024,17 @@ return (
         />
     )}
 
+    {showCopyBillsModal && (
+        <CopyBillsModal
+            months={copyMonthOptions}
+            copyDateCreated={copyDateCreated}
+            selectedCount={selectedVisibleBills.length}
+            loading={importingBills}
+            onClose={() => setShowCopyBillsModal(false)}
+            onCopy={copySelectedBills}
+        />
+    )}
+
     {(deleteTarget || bulkDeleteIds.length > 0) && (
         <DeleteBillModal
             deleteTarget={deleteTarget}
@@ -986,3 +1072,5 @@ return (
 };
 
 export default Bills;
+
+
