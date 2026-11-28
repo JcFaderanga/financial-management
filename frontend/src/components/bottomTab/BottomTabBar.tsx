@@ -8,10 +8,7 @@ import { HiMenuAlt3 } from "react-icons/hi";
 export const BottomTabBar = () => {
 const [isTabHeightExpanded, setTabHeightExpand] = useState<boolean>(false);
 const homePage = navItems.filter((item) => item.category === "homePage");
-	
-const tabStype = ()=> {
 
-}
 
 return (
 	<div className={`fixed bottom-0 w-full left-0 ${isTabHeightExpanded ? 'h-32' : 'h-16'} rounded-t-2xl py-2 bg-white  dark:bg-light-dark box-shadow`}>
