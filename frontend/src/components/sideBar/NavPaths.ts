@@ -4,7 +4,7 @@ export const navItems: NavType[] = [
     { id: "records", label: "Records", path: "/records", category: "homePage" },
     { id: "analytics", label: "Analytics", path: "/analytics", category: "homePage" },
     { id: "wallet", label: "Wallet", path: "/wallet", category: "homePage" },
-    { id: "more", label: "More", path: "/more", category: "homePage" },
+    // { id: "more", label: "More", path: "/more", category: "homePage" },
     // { 
     //   id: "dashboard",
     //   label: "Dashboard",

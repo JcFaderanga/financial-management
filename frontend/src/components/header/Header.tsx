@@ -2,13 +2,30 @@ import React,{useState, useEffect} from 'react'
 import { useUserStore } from '@/store/useUserStore'
 import { FaAlignLeft,FaAlignRight } from "react-icons/fa6";
 import { useMenuStore } from '@/store/useMenuToggle'
+import { LuLogOut } from "react-icons/lu";
+import { signOut } from '@/utils/authService'
+
 const Header = () => {
   const {user} = useUserStore();  
   const {setMenuIsActive,isMenuActive} = useMenuStore();
+  const [signOutError, setSignOutError] = useState('')
+  const [isSigningOut, setIsSigningOut] = useState(false)
 
     const [dark, setDark] = useState(() => {
       return localStorage.theme === 'dark';
     });
+
+  const handleSignOut = async () => {
+    setSignOutError('')
+    setIsSigningOut(true)
+    try {
+      await signOut()
+    } catch (cause) {
+      setSignOutError(cause instanceof Error ? cause.message : 'Unable to sign out.')
+    } finally {
+      setIsSigningOut(false)
+    }
+  }
   
     useEffect(() => {
         const html = document.documentElement;
@@ -47,10 +64,29 @@ const Header = () => {
               </>
         }
       </div>
-      <div onClick={() => setDark(!dark)}  className='flex px-2 py-2 bg-blue-100 cursor-pointer dark:bg-gray-700 rounded-2xl w-10'>
-          <div className='absolute dark:opacity-0 bg-blue-950 rounded-full text-sm size-6 text-center pt-0.5'>🌙</div>
-          <div className='opacity-0 dark:opacity-100 bg-blue-50 rounded-full text-sm size-6 text-center pt-0.5'>☀️</div>
+      <div className='flex gap-2 items-center'>
+          <div onClick={() => setDark(!dark)}  className='flex px-2 py-2 bg-blue-100 cursor-pointer dark:bg-gray-700 rounded-2xl w-10'>
+            <div className='absolute dark:opacity-0 bg-blue-950 rounded-full text-sm size-6 text-center pt-0.5'>🌙</div>
+            <div className='opacity-0 dark:opacity-100 bg-blue-50 rounded-full text-sm size-6 text-center pt-0.5'>☀️</div>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleSignOut()}
+          disabled={isSigningOut}
+          title="Sign Out"
+          aria-label="Sign Out"
+          aria-busy={isSigningOut}
+          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-2xl bg-red-100 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-gray-700"
+        >
+            <LuLogOut size={20} className='text-red-500' />
+        </button>
+        {signOutError && (
+          <p role="alert" className="max-w-48 text-xs text-red-600 dark:text-red-400">
+            {signOutError}
+          </p>
+        )}
       </div>
+       
     </header>
   )
 }
