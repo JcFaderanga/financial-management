@@ -30,21 +30,11 @@ export const createBill = async (req, res) => {
 export const createBulkBills = async (req, res) => {
   const bills = [];
   const failed = [];
-  const seenBills = new Set();
 
   req.body.bills.forEach((bill, index) => {
     const result = bulkInsertBillRowSchema.safeParse(bill);
     if (result.success) {
-      const duplicateKey = `${result.data.name.toLowerCase()}\u0000${result.data.dueDate}`;
-      if (seenBills.has(duplicateKey)) {
-        failed.push({
-          row: index + 1,
-          reason: 'Duplicate bill name and due date',
-        });
-      } else {
-        seenBills.add(duplicateKey);
-        bills.push(result.data);
-      }
+      bills.push(result.data);
       return;
     }
 

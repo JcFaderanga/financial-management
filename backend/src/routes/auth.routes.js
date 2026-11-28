@@ -14,7 +14,7 @@ import { loginSchema, signUpSchema } from '../validators/auth.validators.js';
 const router = Router();
 
 const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
+  windowMs: 0, //15 * 60 * 1000
   limit: 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,

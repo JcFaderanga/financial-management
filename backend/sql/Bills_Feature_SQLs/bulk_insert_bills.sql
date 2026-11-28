@@ -11,8 +11,6 @@ DECLARE
     bill_amount numeric;
     bill_created_date date;
     bill_due_date date;
-    duplicate_key text;
-    seen_keys text[] := ARRAY[]::text[];
     inserted_count integer;
 BEGIN
     owner_id := auth.uid();
@@ -68,13 +66,6 @@ BEGIN
         bill_created_date := NULLIF(bill ->> 'dateCreated', '')::date;
         bill_due_date := NULLIF(bill ->> 'dueDate', '')::date;
 
-        IF bill_due_date IS NOT NULL THEN
-            duplicate_key := jsonb_build_array(lower(bill_name), bill_due_date)::text;
-            IF duplicate_key = ANY(seen_keys) THEN
-                RAISE EXCEPTION 'Duplicate bill name and due date' USING ERRCODE = '22023';
-            END IF;
-            seen_keys := array_append(seen_keys, duplicate_key);
-        END IF;
     END LOOP;
 
     INSERT INTO public.bills (
