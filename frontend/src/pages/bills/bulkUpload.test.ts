@@ -61,15 +61,16 @@ describe('validateBillRows', () => {
         ]);
     });
 
-    it('flags subsequent duplicate bills by normalized name and due date', () => {
+    it('allows duplicate bill names, amounts, and dates', () => {
         const result = validateBillRows([
             { row: 2, name: 'Internet', amount: 50, dateCreated: '2026-10-22', dueDate: '2026-11-15' },
-            { row: 3, name: ' internet ', amount: 75, dateCreated: '2026-10-22', dueDate: '2026-11-15' },
+            { row: 3, name: 'Internet', amount: 50, dateCreated: '2026-10-22', dueDate: '2026-11-15' },
+            { row: 4, name: 'Internet', amount: 75, dateCreated: '2026-10-22', dueDate: '2026-11-15' },
+            { row: 5, name: 'Internet', amount: 50, dateCreated: '2026-10-23', dueDate: '2026-11-15' },
         ]);
 
-        expect(result[0].bill).not.toBeNull();
-        expect(result[1].errors).toContain('duplicate bill name and due date');
-        expect(result[1].bill).toBeNull();
+        expect(result.every((row) => row.bill !== null)).toBe(true);
+        expect(result.every((row) => row.errors.length === 0)).toBe(true);
     });
 
     it('converts Excel serial dates in both date systems and rejects non-positive amounts', () => {

@@ -101,8 +101,6 @@ const normalizeAmount = (value: unknown) => {
 };
 
 export const validateBillRows = (rows: RawBillRow[], date1904 = false): BillPreviewRow[] => {
-    const seen = new Set<string>();
-
     return rows.map(({ row, name: rawName, amount: rawAmount, dateCreated: rawDateCreated, dueDate: rawDueDate }) => {
         const name = cellLabel(rawName);
         const amountLabel = cellLabel(rawAmount);
@@ -137,15 +135,6 @@ export const validateBillRows = (rows: RawBillRow[], date1904 = false): BillPrev
         if (!dateCreated) {
             if (!isBlank(rawDateCreated)) {
                 errors.push('date created must be a valid YYYY-MM-DD date');
-            }
-        }
-
-        if (normalizedName && dueDate !== null) {
-            const duplicateKey = `${normalizedName.toLowerCase()}\u0000${dueDate}`;
-            if (seen.has(duplicateKey)) {
-                errors.push('duplicate bill name and due date');
-            } else {
-                seen.add(duplicateKey);
             }
         }
 

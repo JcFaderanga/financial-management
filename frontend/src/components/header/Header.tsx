@@ -27,7 +27,7 @@ const Header = () => {
   }
 
   return (
-    <header className={`border-b border-gray-300 w-full bg-white dark:border-medium-dark dark:bg-dark h-16 flex items-center justify-between px-4
+    <header aria-label='header' className={`border-b border-gray-300 w-full bg-white dark:border-medium-dark dark:bg-dark h-16 flex items-center justify-between px-4
     ${isMenuActive ? ' lg:flex' : ''}
     `}>
       <div className='flex items-center'>
@@ -40,10 +40,10 @@ const Header = () => {
         
 
         {user?.id === '75eacadc-8e39-425a-adda-56712083d51a' 
-            ? <span className='px-2 text-sm dark:text-white'>Demo Account</span>
+            ? <span aria-label='user-name-label' className='px-2 text-sm dark:text-white'>Demo Account</span>
             :  <>
                 <img src={user?.user_metadata?.avatar_url} className='w-10 rounded-full' alt="Profile" />
-                <span className='px-2 text-sm dark:text-white'>{user?.user_metadata?.full_name}</span>
+                <span aria-label='user-name-label' className='px-2 text-sm dark:text-white'>{user?.user_metadata?.full_name}</span>
               </>
         }
       </div>
