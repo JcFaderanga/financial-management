@@ -77,7 +77,7 @@ function AppRoutes() {
           <Route path="/wallet/add_new_account" element={<ProtectedRoute children={<AddNewAccount/>}/> }/>
           <Route path="/account list" element={<ProtectedRoute children={<AccountList/>}/> }/>
           <Route path="/record/:id" element={<ProtectedRoute children={<ModalViewItem/>}/> }/>
-          <Route path="/account/:code" element={<ProtectedRoute children={<ViewAccount/>}/> }/>
+          <Route path="/wallet/:code" element={<ProtectedRoute children={<ViewAccount/>}/> }/>
         </Routes>
       )}
     </>
