@@ -1,9 +1,9 @@
 import { ReactNode } from "react";
 import { TransactionInfoType } from "@/types/AccountTypes";
-import {  FaArrowDown } from "react-icons/fa";
+import { IoTrendingUpOutline } from "react-icons/io5";
 import { FaArrowRightLong } from "react-icons/fa6";
 import NumberFlow from "../UI/NumberFlow";
-import { MdModeEdit } from "react-icons/md";
+import { VscSettings } from "react-icons/vsc";
 import { CategoryIcon } from '@/utils/DropDownList';
 import { useCategoryColors } from '@/store/useCatogoryColors';
 import { BankList } from "@/utils/BankList";
@@ -22,7 +22,7 @@ const TransactionCard = ({
             <div className="flex items-center justify-between px-2">
                 <div className="dark:text-white flex items-center py-4">
                         <span className="text-2xl font-bold text-white px-1 rounded-full mr-2">
-                            <FaArrowDown className="text-green-500"/>
+                            <IoTrendingUpOutline className="text-green-500"/>
                         </span>
                     <div className="flex flex-col">
                         
@@ -108,7 +108,7 @@ const TransactionCard = ({
                 
                 <div className="dark:text-white flex items-center py-4">
                         <span className="text-2xl font-bold text-white px-1 rounded-full mr-2">
-                            <MdModeEdit className="text-orange-500"/>
+                            <VscSettings className="text-orange-500"/>
                         </span>
                     <div className="flex flex-col">
                         
