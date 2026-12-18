@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { FaPlus, FaUpload } from 'react-icons/fa';
+import { useEffect, useMemo, useState } from 'react';
 import NumberFlow from '@/components/UI/NumberFlow';
 import useDocumentTitle from '@/hooks/document/useDocTitle';
 import useDeleteBill from '@/hooks/bills/useDeleteBill';
@@ -12,53 +11,22 @@ import type { BillInsert, BillRecord, BillUpdate, BulkBill } from '@/hooks/bills
 import { AccountType } from '@/types/AccountTypes';
 import { useAccountStore, useAmountHidden } from '@/store/useAccountStore';
 // import { BankAccount } from '@/utils/BankAccountFormula';
+import BillTable, { type BillTableAction } from './BillTable';
 import BillFormModal from './modals/BillFormModal';
 import BulkBillUploadModal from './modals/BulkBillUploadModal';
 import BulkBillDateModal, { type BulkBillDateField } from './modals/BulkBillDateModal';
 import CopyBillsModal from './modals/CopyBillsModal';
 import DeleteBillModal from './modals/DeleteBillModal';
 import PaymentModal from './modals/PaymentModal';
-import type { Bill, BillDisplayStatus, BillFormValues, BillStatus } from './types';
+import type { Bill, BillFormValues } from './types';
 import { getCopyDateCreated } from './copyBills';
-
-type SortKey = 'name' | 'amount' | 'dueDate' | 'paidDate' | 'dateCreated';
-type SortDirection = 'asc' | 'desc';
+import { getBillDisplayStatus, getBillStatusClass, getDueDateClassName, getValidDateValue } from './billDisplay';
 
 const getTodayValue = () => new Date().toISOString().slice(0, 10);
 
 const getLocalTodayValue = () => {
 const now = new Date();
 return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-};
-
-const getValidDateValue = (value: string) => {
-const dateValue = value.slice(0, 10);
-if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) return null;
-
-const date = new Date(`${dateValue}T00:00:00`);
-if (
-    Number.isNaN(date.getTime()) ||
-    date.getFullYear() !== Number(dateValue.slice(0, 4)) ||
-    date.getMonth() + 1 !== Number(dateValue.slice(5, 7)) ||
-    date.getDate() !== Number(dateValue.slice(8, 10))
-) {
-    return null;
-}
-
-return dateValue;
-};
-
-const formatDateLabel = (value: string | null | undefined) => {
-const dateValue = value ? getValidDateValue(value) : null;
-if (!dateValue) return '—';
-
-const safeDate = new Date(`${dateValue}T00:00:00`);
-
-return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-}).format(safeDate);
 };
 
 const getCurrentMonthKey = () => {
@@ -115,39 +83,6 @@ return new Date(year, month - 1, 1).toLocaleString('en-US', {
 });
 };
 
-const getBillDisplayStatus = (bill: Bill, today: string): BillDisplayStatus => {
-if (bill.status === 'paid') return 'paid';
-const dueDate = getValidDateValue(bill.dueDate);
-return dueDate && dueDate < today ? 'past-due' : 'pending';
-};
-
-const getDueDateClassName = (status: BillStatus, dueDateValue: string, today: string) => {
-if (status === 'paid') return '';
-const dueDate = getValidDateValue(dueDateValue);
-if (!dueDate) return '';
-if (dueDate < today) return 'text-red-500';
-
-const dueDateParts = dueDate.split('-').map(Number);
-const todayParts = today.split('-').map(Number);
-const daysUntilDue = (
-    Date.UTC(dueDateParts[0], dueDateParts[1] - 1, dueDateParts[2])
-    - Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2])
-) / 86_400_000;
-return daysUntilDue <= 7 ? 'text-orange-500' : '';
-};
-
-const getBillStatusClass = (status: BillDisplayStatus) => {
-if (status === 'paid') {
-    return 'border border-green-500 text-green-500';
-}
-
-if (status === 'past-due') {
-    return 'border border-red-500 text-red-500';
-}
-
-return 'border border-orange-500 text-orange-500';
-};
-
 const Bills = () => {
 useDocumentTitle('Bills | Finance Management');
 
@@ -168,8 +103,6 @@ const [todayValue, setTodayValue] = useState(getLocalTodayValue);
 const [selectedMonth, setSelectedMonth] = useState<string>(getCurrentMonthKey());
 const [selectedBillIds, setSelectedBillIds] = useState<string[]>([]);
 const [copyDateCreated, setCopyDateCreated] = useState(getLocalTodayValue);
-const [sortKey, setSortKey] = useState<SortKey>('name');
-const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 const [billForm, setBillForm] = useState<BillFormValues>({
     name: '',
     amount: '',
@@ -191,7 +124,6 @@ const [paymentSource, setPaymentSource] = useState<'single' | 'bulk'>('single');
 const [paymentChoice, setPaymentChoice] = useState<string | null>(null);
 const [customMethodInput, setCustomMethodInput] = useState('');
 const [paymentError, setPaymentError] = useState('');
-const selectAllRef = useRef<HTMLInputElement>(null);
 // const wallet = new BankAccount(account);
 
 useEffect(() => {
@@ -292,46 +224,10 @@ const selectedVisibleBills = useMemo(
     () => visibleBills.filter((bill) => selectedVisibleBillIds.includes(bill.id)),
     [selectedVisibleBillIds, visibleBills],
 );
-const allVisibleBillsSelected = visibleBills.length > 0 && selectedVisibleBillIds.length === visibleBills.length;
-const someVisibleBillsSelected = selectedVisibleBillIds.length > 0;
 
 useEffect(() => {
     setSelectedBillIds((current) => current.filter((id) => visibleBillIds.includes(id)));
 }, [visibleBillIds]);
-
-useEffect(() => {
-    if (selectAllRef.current) {
-    selectAllRef.current.indeterminate = someVisibleBillsSelected && !allVisibleBillsSelected;
-    }
-}, [allVisibleBillsSelected, someVisibleBillsSelected]);
-
-const sortedVisibleBills = useMemo(() => {
-    const getSortableDate = (bill: Bill) => {
-    const value = sortKey === 'dueDate' ? bill.dueDate : sortKey === 'paidDate' ? bill.paidDate : bill.dateCreated;
-    return getValidDateValue(value ?? '');
-    };
-
-    return [...visibleBills].sort((first, second) => {
-    let comparison = 0;
-
-    if (sortKey === 'name') {
-        comparison = first.name.localeCompare(second.name);
-    } else if (sortKey === 'amount') {
-        comparison = first.amount - second.amount;
-    } else if (sortKey === 'dueDate' || sortKey === 'paidDate') {
-        const firstDate = getSortableDate(first);
-        const secondDate = getSortableDate(second);
-        if (!firstDate || !secondDate) {
-        return firstDate ? -1 : secondDate ? 1 : 0;
-        }
-        comparison = firstDate.localeCompare(secondDate);
-    } else {
-        comparison = first.dateCreated.localeCompare(second.dateCreated);
-    }
-
-    return sortDirection === 'asc' ? comparison : -comparison;
-    });
-}, [sortDirection, sortKey, visibleBills]);
 
 const selectedMonthTotals = useMemo(
     () =>
@@ -349,27 +245,6 @@ const selectedMonthTotals = useMemo(
         { totalAmount: 0, paid: 0, unpaid: 0 },
     ),
     [visibleBills],
-);
-
-const updateSort = (key: SortKey) => {
-    if (sortKey === key) {
-    setSortDirection((current) => current === 'asc' ? 'desc' : 'asc');
-    } else {
-    setSortKey(key);
-    setSortDirection('asc');
-    }
-};
-
-const sortHeader = (label: string, key: SortKey) => (
-    <button
-    type="button"
-    onClick={() => updateSort(key)}
-    className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap"
-    aria-label={`Sort by ${label}`}
-    >
-    {label}
-    <span aria-hidden="true">{sortKey === key ? (sortDirection === 'asc' ? '↑' : '↓') : '↕'}</span>
-    </button>
 );
 
 const refreshAfterMutation = async (monthKey: string) => {
@@ -746,6 +621,35 @@ const paidDateBulkActionError = bulkDateField === 'paid_date'
     ? 'Deselect selected bill with upaid status'
     : undefined;
 
+const handleBillTableAction = (action: BillTableAction) => {
+    switch (action.type) {
+        case 'selection-change':
+            setSelectedBillIds(action.billIds);
+            break;
+        case 'create':
+            openCreateBillModal();
+            break;
+        case 'bulk-upload':
+            openBulkUploadModal();
+            break;
+        case 'open-bill':
+            openEditBillModal(action.bill);
+            break;
+        case 'bulk-payment':
+            openBulkPaymentModal();
+            break;
+        case 'bulk-date':
+            openBulkDateModal(action.field);
+            break;
+        case 'copy-bills':
+            openCopyBillsModal();
+            break;
+        case 'delete-bills':
+            openBulkDeleteConfirmation();
+            break;
+    }
+};
+
 return (
     <div className="p-4 pb-20 dark:text-white">
     <div className="mb-5 grid gap-3 md:grid-cols-2">
@@ -820,162 +724,18 @@ return (
         </div>
     )}
 
-    <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-slate-500 dark:text-slate-300">
-        {selectedVisibleBillIds.length > 0 ? `${selectedVisibleBillIds.length} selected` : ''} 
-        </p>
-        
-        <div className='flex gap-2'>
-            <button
-                type="button"
-                onClick={openCreateBillModal}
-                disabled={insertingBill || importingBills || updatingBill || deletingBill}
-                className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-600"
-            >
-                <FaPlus size={12} />
-            Add Bill
-            </button>
-            <button
-                type="button"
-                onClick={openBulkUploadModal}
-                disabled={insertingBill || importingBills || updatingBill || deletingBill}
-                className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-blue-500 px-4 py-2 text-sm font-semibold text-blue-600 transition hover:bg-blue-500/10 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400"
-            >
-                <FaUpload size={12} />
-                Bulk Upload
-            </button>
-            <select
-            aria-label="Bulk actions"
-            value=""
-            disabled={selectedVisibleBillIds.length === 0 || insertingBill || importingBills || updatingBill || deletingBill}
-            onChange={(event) => {
-                if (event.target.value === 'update') openBulkPaymentModal();
-                if (event.target.value === 'paid-date') openBulkDateModal('paid_date');
-                if (event.target.value === 'created-date') openBulkDateModal('bill_group_date');
-                if (event.target.value === 'due-date') openBulkDateModal('due_date');
-                if (event.target.value === 'copy') openCopyBillsModal();
-                if (event.target.value === 'delete') openBulkDeleteConfirmation();
-            }}
-            className="cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-dark disabled:cursor-not-allowed disabled:opacity-50 dark:border-light-dark dark:bg-medium-dark dark:text-white"
-            >
-                <option value="" disabled>Bulk actions</option>
-                <option value="update">Update Status</option>
-                <option value="paid-date">Update Paid Date</option>
-                <option value="created-date">Update Date Created</option>
-                <option value="due-date">Update Due Date</option>
-                <option value="copy">Copy bills</option>
-                <option value="delete">Delete Bills</option>
-            </select>
-        </div>
-    </div>
-    <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-light-dark dark:bg-medium-dark">
-        <table className="w-full min-w-[980px] border-collapse text-left text-sm">
-        <thead className="bg-slate-100 dark:bg-light-dark">
-            <tr>
-            <th className="whitespace-nowrap px-4 py-3 font-semibold text-dark dark:text-white">
-                <label className="inline-flex cursor-pointer items-center gap-2">
-                <input
-                    ref={selectAllRef}
-                    type="checkbox"
-                    checked={allVisibleBillsSelected}
-                    onClick={(event) => event.stopPropagation()}
-                    onChange={(event) => {
-                    if (event.target.checked) {
-                        setSelectedBillIds(visibleBillIds);
-                    } else {
-                        setSelectedBillIds([]);
-                    }
-                    }}
-                    aria-label="Select all displayed bills"
-                    className="cursor-pointer accent-blue-500"
-                />
-              
-                </label>
-            </th>
-            <th className="whitespace-nowrap px-4 py-3 font-semibold text-dark dark:text-white">{sortHeader('Bill Name', 'name')}</th>
-            <th className="whitespace-nowrap px-4 py-3 font-semibold text-dark dark:text-white">{sortHeader('Bill Amount', 'amount')}</th>
-            <th className="whitespace-nowrap px-4 py-3 font-semibold text-dark dark:text-white">Status</th>
-            <th className="whitespace-nowrap px-4 py-3 font-semibold text-dark dark:text-white">{sortHeader('Due Date', 'dueDate')}</th>
-            <th className="whitespace-nowrap px-4 py-3 font-semibold text-dark dark:text-white">{sortHeader('Paid Date', 'paidDate')}</th>
-            <th className="whitespace-nowrap px-4 py-3 font-semibold text-dark dark:text-white">{sortHeader('Date Created', 'dateCreated')}</th>
-            </tr>
-        </thead>
-
-        <tbody>
-            {billsLoading ? (
-            <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-500 dark:text-slate-300">
-                Loading bills for {getMonthLabel(selectedMonth)}...
-                </td>
-            </tr>
-            ) : visibleBills.length === 0 ? (
-            <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-500 dark:text-slate-300">
-                No bills for {getMonthLabel(selectedMonth)}.
-                </td>
-            </tr>
-            ) : (
-            sortedVisibleBills.map((bill) => {
-                const displayedPaymentMethod = bill.customPaymentMethod || bill.paymentMethod || '—';
-                const displayStatus = getBillDisplayStatus(bill, todayValue);
-                const dueDateClassName = getDueDateClassName(bill.status, bill.dueDate, todayValue);
-                return (
-                <tr
-                    key={bill.id}
-                    onClick={() => openEditBillModal(bill)}
-                    onKeyDown={(event) => {
-                    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
-                        event.preventDefault();
-                        openEditBillModal(bill);
-                    }
-                    }}
-                    tabIndex={0}
-                    className="cursor-pointer border-t border-slate-200 hover:bg-slate-50 dark:border-light-dark dark:hover:bg-light-dark"
-                >
-                    <td className="whitespace-nowrap px-4 py-3" onClick={(event) => event.stopPropagation()}>
-                    <input
-                        type="checkbox"
-                        checked={selectedVisibleBillIds.includes(bill.id)}
-                        onClick={(event) => event.stopPropagation()}
-                        onChange={(event) => {
-                        setSelectedBillIds((current) => {
-                            const displayedSelection = current.filter((id) => visibleBillIds.includes(id));
-                            return event.target.checked
-                            ? Array.from(new Set([...displayedSelection, bill.id]))
-                            : displayedSelection.filter((id) => id !== bill.id);
-                        });
-                        }}
-                        aria-label={`Select ${bill.name}`}
-                        className="cursor-pointer accent-blue-500"
-                    />
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-medium text-dark dark:text-white">{bill.name}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-dark dark:text-white">
-                    {isAmountHidden ? '*****' : <NumberFlow value={bill.amount} style="currency" currency="php" />}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3">
-                    <span className={`inline-flex min-w-[170px] rounded-lg px-2 py-2 text-xs font-semibold ${getBillStatusClass(displayStatus)}`}>
-                        {displayStatus === 'paid'
-                            ? `Paid using ${displayedPaymentMethod}`
-                            : displayStatus === 'past-due' ? 'Past due' : 'Unpaid'}
-                    </span>
-                    </td>
-                    <td className={`whitespace-nowrap px-4 py-3 ${dueDateClassName || 'text-dark dark:text-white'}`}>
-                    {formatDateLabel(bill.dueDate)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-dark dark:text-white">
-                    {bill.status === 'paid' ? formatDateLabel(bill.paidDate) : <span className="text-slate-400">—</span>}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-dark dark:text-white">
-                    {formatDateLabel(bill.dateCreated)}
-                    </td>
-                </tr>
-                );
-            })
-            )}
-        </tbody>
-        </table>
-    </div>
+    <BillTable
+        data={{
+            bills: visibleBills,
+            loading: billsLoading,
+            monthLabel: getMonthLabel(selectedMonth),
+            todayValue,
+            selectedBillIds: selectedVisibleBillIds,
+            visibleBillIds,
+            actionsDisabled: insertingBill || importingBills || updatingBill || deletingBill,
+        }}
+        onAction={handleBillTableAction}
+    />
 
     {showBillModal && (
         <BillFormModal
@@ -1067,6 +827,7 @@ return (
             onConfirm={confirmPayment}
         />
     )}
+
     </div>
 );
 };
