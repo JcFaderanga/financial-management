@@ -11,11 +11,12 @@ import { IoIosCloseCircle } from "react-icons/io";
 import CustomInputs from '@/components/inputs/CustomInputs';
 import { RiSearch2Fill } from "react-icons/ri";
 import { LuPencil } from 'react-icons/lu';
-import Deposit from './Deposit';
+import DepositModal from './DepositModal';
 import { UpdateAmount } from '@/hooks/accountHooks/accountControls';
-import { BiTransfer } from "react-icons/bi";
 import { useTransactionDetails } from '@/hooks/transactionHistory/useTransactionDetails';
 import BankTransactionHistory from '@/components/histories/bankTransactionHistory';
+import { BsQrCodeScan } from "react-icons/bs";
+import ReceivingQR from './ReceivingQRModal';
 
 const ViewAccount = () => {
     const navigate = useNavigate()
@@ -96,7 +97,7 @@ const ViewAccount = () => {
 
 //   },[])
 
-  const showModal = (modalType: "deposit" | "transaction" | "date" | "transfer") =>{
+  const showModal = (modalType: "deposit" | "transaction" | "date" | "transfer" | "QR") =>{
 
     setModalType(modalType);
     setIsInnerModal(!isInnerModal);
@@ -116,8 +117,8 @@ const ViewAccount = () => {
                         <strong className='text-xl'>{currentAccount?.account_code}</strong>
                     </div>
                     <div className='flex gap-2 items-center-safe'>
-                        <div onClick={(()=>showModal('transfer'))} className='flex items-center gap-2 py-1 px-4 cursor-pointer rounded-xl bg-slate-100 dark:bg-light-dark'> 
-                            <BiTransfer/><span>Transfer</span>
+                        <div onClick={(()=>showModal('QR'))} className='flex items-center gap-2 py-1 px-4 cursor-pointer rounded-xl bg-slate-100 dark:bg-light-dark'> 
+                            <BsQrCodeScan/><span>Receiving QR</span>
                         </div>
                         <span className='text-gray-300' onClick={()=>navigate(-1)}>
                         <IoIosCloseCircle size={30}/>
@@ -231,13 +232,11 @@ const ViewAccount = () => {
                     }    
                     {
                          modalType === "deposit" &&
-                        <Deposit currentAccount={currentAccount} exit={()=>setIsInnerModal(!isInnerModal)}/>    
+                        <DepositModal currentAccount={currentAccount} exit={()=>setIsInnerModal(!isInnerModal)}/>    
                     } 
                     {
-                         modalType === "transfer" &&
-                        <div className='bg-white dark:bg-dark h-32 lg:rounded-2xl rounded-t-2xl text-center font-bold py-4'>
-                            This feature is not yet available.
-                        </div>    
+                         modalType === "QR" &&
+                        <ReceivingQR accountKey={String(currentAccount.account_key)}/>
                     } 
                 </div>
             </ModalWrapper>  

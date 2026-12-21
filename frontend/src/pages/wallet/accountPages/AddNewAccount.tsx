@@ -8,7 +8,7 @@ import { useUserStore } from '@/store/useUserStore';
 import { IoIosCloseCircle } from "react-icons/io";
 import CustomInputs from '@/components/inputs/CustomInputs';
 import { RiSearch2Fill } from "react-icons/ri";
-import Deposit from './Deposit';
+import Deposit from './DepositModal';
 
 const AddNewAccount = () => {
   const navigate = useNavigate()
