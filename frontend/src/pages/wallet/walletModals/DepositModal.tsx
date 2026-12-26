@@ -8,7 +8,10 @@ import { AccountBalance } from '@/hooks/accountHooks/accountControls'
 import supabase from '@/lib/supabase'
 import { TransactionInfoType } from '@/types/AccountTypes'
 import { useTransactionDetails } from '@/hooks/transactionHistory/useTransactionDetails'
-const Deposit = ({currentAccount, exit}:{currentAccount: AccountType, exit: ()=> void}) => {
+
+export type DepositAccountType = Omit<AccountType, 'amount'> & { amount?: number };
+
+const Deposit = ({currentAccount, exit}:{currentAccount: DepositAccountType, exit: ()=> void}) => {
 const [newAmount, setNewAmount] = useState<string>('');
 const [loading, setLoading] = useState<boolean>(false)
 const {account: accountStore, setAccount} =useAccountStore();
@@ -32,9 +35,9 @@ const {setTransaction} = useTransactionDetails();
             const details: TransactionInfoType = {
                 transaction_type: 'deposit',
                 transaction_detail: {
-                    prev_amount: currentAccount?.amount,
+                    prev_amount: currentAccount.amount ?? null,
                     new_amount: sumOfAmount,
-                    delta_amount: Number(sumOfAmount) - Number(currentAccount?.amount),
+                    delta_amount: Number(sumOfAmount) - Number(currentAccount.amount ?? 0),
                 },
                 bank_key: currentAccount.account_key,
             }
@@ -42,11 +45,15 @@ const {setTransaction} = useTransactionDetails();
             const transactionInfo = setTransaction(details);
             const account = new AccountBalance(updatedAccount)
 
-            if(currentAccount.amount || currentAccount.amount <= 0 ){
+            if(currentAccount.amount !== undefined){
+                const existingAccount: AccountType = {
+                    ...currentAccount,
+                    amount: currentAccount.amount,
+                };
                 const currentAccountStored = accountStore?.filter((acc)=> acc.account_code === currentAccount.account_code)[0];
                 currentAccountStored.amount = sumOfAmount;
 
-                const {error} = await account.useUpdateBalance(currentAccount)
+                const {error} = await account.useUpdateBalance(existingAccount)
                 if(error){
                     setError(error.message);
                     return;

@@ -19,11 +19,11 @@ import Page404 from '@/pages/Page404';
 //ADD RECORDS
 import CategorySelection from './pages/add_item/CategorySelection';
 import AddItemForm from './pages/add_item/AddItemForm';
-import AccountList from './pages/wallet/accountPages/AccountList';
+import AccountList from './pages/wallet/walletCompents/AccountList';
 
 //WALLET SUB PAGES
-import ViewAccount from './pages/wallet/accountPages/ViewAccount';
-import AddNewAccount from '@/pages/wallet/accountPages/AddNewAccount';
+import ViewWalletModal from './pages/wallet/walletModals/ViewWalletModal';
+import AddNewWalletModal from '@/pages/wallet/walletCompents/AddNewWalletModal';
 
 //MODAL PAGES
 import ModalViewItem from './components/modal/ModalViewItem';
@@ -74,10 +74,10 @@ function AppRoutes() {
       {/* Modal routes (overlays on top) */}
       {state?.backgroundLocation && (
         <Routes>
-          <Route path="/wallet/add_new_account" element={<ProtectedRoute children={<AddNewAccount/>}/> }/>
+          <Route path="/wallet/AddNewWallet" element={<ProtectedRoute children={<AddNewWalletModal/>}/> }/>
           <Route path="/account list" element={<ProtectedRoute children={<AccountList/>}/> }/>
           <Route path="/record/:id" element={<ProtectedRoute children={<ModalViewItem/>}/> }/>
-          <Route path="/wallet/:code" element={<ProtectedRoute children={<ViewAccount/>}/> }/>
+          <Route path="/wallet/:code" element={<ProtectedRoute children={<ViewWalletModal/>}/> }/>
         </Routes>
       )}
     </>
