@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import NumberFlow from '@/components/UI/NumberFlow';
 import { useAccountStore, useAmountHidden } from '@/store/useAccountStore';
 import { BankAccount } from '@/utils/BankAccountFormula';
-import { AccountType } from '@/types/AccountTypes';
+import type { AccountType } from '@/types/AccountTypes';
 import useFetchAllAccount from '@/hooks/accountHooks/useFetchAllAccount';
 import { FaEye, FaEyeSlash } from 'react-icons/fa6';
 import { MdOutlineAccountBalanceWallet, MdOutlineAddCard } from 'react-icons/md';
@@ -11,7 +11,10 @@ import WalletSkeleton from './WalletSkeleton';
 
 const AvailableBalance = ({ accountCount }: { accountCount: number }) => {
   const { account } = useAccountStore();
-  const balance = new BankAccount(account).getAvailableBalance();
+  const balances = new BankAccount(account);
+  const overallNet = balances.getOverallNet();
+  const spendingBalance = balances.getAvailableBalance() ?? 0;
+  const totalSavings = balances.getTotalSavingsBalance();
   const { isAmountHidden, setIsAmountHidden } = useAmountHidden();
 
   useEffect(() => {
@@ -39,9 +42,9 @@ const AvailableBalance = ({ accountCount }: { accountCount: number }) => {
       </div>
 
       <div className="grid grid-cols-1 divide-y divide-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-light-dark">
-        <BalanceSummary title="Overall Net" balance={balance} isAmountHidden={isAmountHidden} />
-        <BalanceSummary title="Spending Balance" balance={balance} isAmountHidden={isAmountHidden} />
-        <BalanceSummary title="Total Savings" balance={balance} isAmountHidden={isAmountHidden} isSavings />
+        <BalanceSummary title="Overall Net" balance={overallNet} isAmountHidden={isAmountHidden} />
+        <BalanceSummary title="Spending Balance" balance={spendingBalance} isAmountHidden={isAmountHidden} />
+        <BalanceSummary title="Total Savings" balance={totalSavings} isAmountHidden={isAmountHidden} isSavings />
       </div>
     </section>
   );
@@ -54,7 +57,7 @@ const BalanceSummary = ({
   isSavings = false,
 }: {
   title: string;
-  balance: number | undefined;
+  balance: number;
   isAmountHidden: boolean;
   isSavings?: boolean;
 }) => (
@@ -86,11 +89,12 @@ const ActionButton = () => {
 interface AccountProgressProps {
   title: string;
   accountName: string;
-  amount: number;
+  totalBalance: number;
+  savingsAmount: number;
   value: string;
 }
 
-const AccountProgress = ({ title, accountName, amount, value }: AccountProgressProps) => {
+const AccountProgress = ({ title, accountName, totalBalance, savingsAmount, value }: AccountProgressProps) => {
   const location = useLocation();
   const { isAmountHidden } = useAmountHidden();
   const percentage = Number(value);
@@ -116,10 +120,22 @@ const AccountProgress = ({ title, accountName, amount, value }: AccountProgressP
         </span>
       </div>
 
-      <p className="mt-6 text-xs font-medium text-slate-500 dark:text-slate-400">Balance</p>
-      <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-white">
-        {isAmountHidden ? '••••••••' : <NumberFlow value={amount} style="currency" currency="php" />}
-      </p>
+      <div className="mt-6 flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Balance</p>
+          <p className="mt-1 truncate text-xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-white">
+            {isAmountHidden ? '••••••••' : <NumberFlow value={totalBalance} style="currency" currency="php" />}
+          </p>
+        </div>
+        {savingsAmount > 0 && (
+          <div className="shrink-0 text-right">
+            <p className="text-xs font-medium text-green-600 dark:text-green-400">From savings</p>
+            <p className="mt-1 text-sm font-semibold tabular-nums text-green-600 dark:text-green-400">
+              {isAmountHidden ? '••••••••' : <NumberFlow value={savingsAmount} style="currency" currency="php" />}
+            </p>
+          </div>
+        )}
+      </div>
 
       <div
         role="progressbar"
@@ -173,8 +189,9 @@ const Accounts = () => {
                 key={account.id ?? account.account_key}
                 title={account.account_code}
                 accountName={account.account_name}
-                amount={account.amount}
-                value={current.getPercent(account.amount)}
+                totalBalance={current.getTotalBalance(account)}
+                savingsAmount={current.getSavingsAmount(account)}
+                value={current.getTotalBalancePercent(account)}
               />
             ))}
           </div>

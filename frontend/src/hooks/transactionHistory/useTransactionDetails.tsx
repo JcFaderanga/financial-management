@@ -15,7 +15,7 @@ export const useTransactionDetails = () => {
 
     // --- Get over all available balance, total of all bank accounts balance ---
     const bankData = new BankAccount(account);
-    const current_balance = bankData.getAvailableBalance() ?? 0;
+    const current_balance = bankData.getOverallNet() ?? 0;
 
     function setTransaction(transaction: TransactionInfoType) {
         

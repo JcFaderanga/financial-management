@@ -39,8 +39,16 @@ const WalletSkeleton = () => (
                   <div className="h-3 w-1/3 rounded-full bg-slate-200 dark:bg-light-dark" />
                 </div>
               </div>
-              <div className="mt-6 h-3 w-16 rounded-full bg-slate-200 dark:bg-light-dark" />
-              <div className="mt-2 h-6 w-40 rounded-lg bg-slate-200 dark:bg-light-dark" />
+              <div className="mt-6 flex items-end justify-between gap-3">
+                <div>
+                  <div className="h-3 w-24 rounded-full bg-slate-200 dark:bg-light-dark" />
+                  <div className="mt-2 h-6 w-40 rounded-lg bg-slate-200 dark:bg-light-dark" />
+                </div>
+                <div>
+                  <div className="h-3 w-20 rounded-full bg-slate-200 dark:bg-light-dark" />
+                  <div className="mt-2 h-5 w-24 rounded-lg bg-slate-200 dark:bg-light-dark" />
+                </div>
+              </div>
               <div className="mt-5 h-1.5 rounded-full bg-slate-200 dark:bg-light-dark" />
             </div>
           ))}

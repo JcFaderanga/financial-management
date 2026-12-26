@@ -3,7 +3,7 @@ import ModalWrapper from '@/wrapper/ModalWrapper';
 import { useNavigate, useParams } from 'react-router-dom';
 import { IoCheckmark, IoClose, IoWallet } from 'react-icons/io5';
 import { useAccountStore } from '@/store/useAccountStore';
-import { TransactionInfoType } from '@/types/AccountTypes';
+import type { TransactionInfoType, WalletSavingsResponse } from '@/types/AccountTypes';
 import NumberFlow from '@/components/UI/NumberFlow';
 import CustomInputV2 from '@/components/inputs/CustomInputV2';
 import { LuArrowLeftRight, LuCalendarDays, LuPencil, LuPlus } from 'react-icons/lu';
@@ -14,22 +14,62 @@ import BankTransactionHistory from '@/components/histories/bankTransactionHistor
 import { BsQrCodeScan } from 'react-icons/bs';
 import ReceivingQR from './ReceivingQRModal';
 import SavingsModal from './SavingsModal';
+import api from '@/lib/api';
 
 type InnerModalType = 'deposit' | 'transaction' | 'date' | 'QR' | 'savings';
+
+type WalletSavingsState =
+  | { status: 'loading'; accountName: string }
+  | { status: 'loaded'; accountName: string; data: WalletSavingsResponse }
+  | { status: 'error'; accountName: string; message: string };
 
 const ViewAccount = () => {
   const navigate = useNavigate();
   const { code } = useParams();
   const { account } = useAccountStore();
   const currentAccount = account?.find((item) => item?.account_code === code);
+  const accountName = currentAccount?.account_name;
   const [amount, setAmount] = useState<string | number>(currentAccount?.amount ?? 0);
   const [isAmountEdit, setIsAmountEdit] = useState(false);
   const [isInnerModal, setIsInnerModal] = useState(false);
   const [modalType, setModalType] = useState<InnerModalType>('date');
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
   const [updateAmtErr, setUpdateAmtErr] = useState<string | null>(null);
   const { setTransaction } = useTransactionDetails();
-  const savings = 1;
-  const hasSavings = savings > 0;
+  const [walletSavingsState, setWalletSavingsState] = useState<WalletSavingsState | null>(null);
+  const [savingsRequestVersion, setSavingsRequestVersion] = useState(0);
+  const accountSavingsState = walletSavingsState?.accountName === accountName ? walletSavingsState : null;
+  const walletSavings = accountSavingsState?.status === 'loaded' ? accountSavingsState.data.savings : {};
+  const receivingQr = accountSavingsState?.status === 'loaded'
+    ? accountSavingsState.data.receiving_qr
+    : null;
+  const savingsReady = accountSavingsState?.status === 'loaded';
+  const totalSavings = Object.values(walletSavings).reduce((total, saving) => total + saving, 0);
+  const hasSavings = savingsReady && totalSavings > 0;
+
+  useEffect(() => {
+    if (!accountName) return;
+
+    const controller = new AbortController();
+    setWalletSavingsState({ status: 'loading', accountName });
+
+    api.get<WalletSavingsResponse>('/api/wallets/savings', {
+      params: { accountName },
+      signal: controller.signal,
+    }).then(({ data }) => {
+      if (!controller.signal.aborted) {
+        setWalletSavingsState({ status: 'loaded', accountName, data });
+      }
+    }).catch((cause: unknown) => {
+      if (controller.signal.aborted) return;
+
+      const message = cause instanceof Error ? cause.message : 'Failed to fetch wallet savings.';
+      console.error('Error fetching wallet savings:', cause);
+      setWalletSavingsState({ status: 'error', accountName, message });
+    });
+
+    return () => controller.abort();
+  }, [accountName, savingsRequestVersion]);
 
   useEffect(() => {
     setAmount(currentAccount?.amount ?? 0);
@@ -81,6 +121,24 @@ const ViewAccount = () => {
     setIsInnerModal(true);
   };
 
+  const handleSavingsChange = (updatedSavings: Record<string, number>) => {
+    const accountStore = useAccountStore.getState();
+    accountStore.setAccount(accountStore.account.map((storedAccount) =>
+      storedAccount.account_code === currentAccount?.account_code
+        ? { ...storedAccount, savings: updatedSavings }
+        : storedAccount,
+    ));
+
+    if (accountSavingsState?.status === 'loaded') {
+      setWalletSavingsState({
+        ...accountSavingsState,
+        data: { ...accountSavingsState.data, savings: updatedSavings },
+      });
+    } else {
+      setSavingsRequestVersion((version) => version + 1);
+    }
+  };
+
   if (!currentAccount) {
     return (
       <ModalWrapper close={() => navigate(-1)} className="p-4" classNameChild="w-full max-w-md">
@@ -127,7 +185,7 @@ const ViewAccount = () => {
               <BsQrCodeScan aria-hidden="true" />
               <span className="hidden sm:inline">Receiving QR</span>
             </button>
-            {!hasSavings && (
+            {savingsReady && totalSavings === 0 && (
               <button
                 type="button"
                 onClick={() => showModal('savings')}
@@ -155,7 +213,11 @@ const ViewAccount = () => {
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Total Wallet Balance</p>
                   <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-white sm:text-3xl">
-                    <NumberFlow value={savings} style="currency" currency="php" />
+                    <NumberFlow
+                      value={Number(currentAccount.amount) + totalSavings}
+                      style="currency"
+                      currency="php"
+                    />
                   </p>
                 </div>
               </div>
@@ -225,13 +287,32 @@ const ViewAccount = () => {
                 >
                   <p className="text-sm font-medium text-green-600 dark:text-green-400">Total Savings</p>
                   <p className="mt-2 flex items-center gap-2 text-xl font-semibold tracking-tight tabular-nums text-green-600 dark:text-green-400">
-                    <NumberFlow value={savings} style="currency" currency="php" />
+                    <NumberFlow value={totalSavings} style="currency" currency="php" />
                     <span aria-hidden="true" className="text-sm">›</span>
                   </p>
                 </button>
               )}
             </div>
           </section>
+
+          {accountSavingsState?.status === 'loading' && (
+            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400" role="status">
+              Loading savings overview...
+            </p>
+          )}
+
+          {accountSavingsState?.status === 'error' && (
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300" role="alert">
+              <span>Unable to load savings: {accountSavingsState.message}</span>
+              <button
+                type="button"
+                onClick={() => setSavingsRequestVersion((version) => version + 1)}
+                className="shrink-0 font-semibold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
           {updateAmtErr && (
             <p className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300" role="alert">
@@ -275,7 +356,7 @@ const ViewAccount = () => {
             </div>
 
             <div className="mt-5">
-              <BankTransactionHistory bank_code={code || ''} />
+              <BankTransactionHistory key={historyRefreshKey} bank_code={code || ''} />
             </div>
           </section>
         </div>
@@ -306,11 +387,29 @@ const ViewAccount = () => {
             {modalType === 'deposit' && (
               <DepositModal currentAccount={currentAccount} exit={() => setIsInnerModal(false)} />
             )}
-            {modalType === 'QR' && <ReceivingQR accountKey={String(currentAccount.account_key)} />}
+            {modalType === 'QR' && (
+              <ReceivingQR
+                accountName={currentAccount.account_name}
+                receivingQr={receivingQr}
+                onSaved={(updatedQr) => {
+                  if (accountSavingsState?.status === 'loaded') {
+                    setWalletSavingsState({
+                      ...accountSavingsState,
+                      data: { ...accountSavingsState.data, receiving_qr: updatedQr },
+                    });
+                  } else {
+                    setSavingsRequestVersion((version) => version + 1);
+                  }
+                }}
+              />
+            )}
             {modalType === 'savings' && (
               <SavingsModal
                 accountName={currentAccount.account_name}
-                totalSavings={savings}
+                accountKey={currentAccount.account_key}
+                savings={walletSavings}
+                onSavingsChange={handleSavingsChange}
+                onTransactionRecorded={() => setHistoryRefreshKey((key) => key + 1)}
                 exit={() => setIsInnerModal(false)}
               />
             )}

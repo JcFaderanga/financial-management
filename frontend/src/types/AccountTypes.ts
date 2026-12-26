@@ -6,8 +6,22 @@ export type AccountType = {
     account_key: number | string,
     account_code: string,
     amount: number,
+    savings?: Record<string, number> | null,
     account_owner: string,
     created_at?: Date,
+}
+
+export type WalletSavingsResponse = {
+    savings: Record<string, number>,
+    receiving_qr: string | null,
+}
+
+export type WalletSavingsUpdateResponse = {
+    savings: Record<string, number>,
+}
+
+export type WalletReceivingQrResponse = {
+    receiving_qr: string | null,
 }
 
 export type TransactionDetailType = {
@@ -18,6 +32,8 @@ export type TransactionDetailType = {
     delta_amount: number;
     prev_available_balance?: number,
     new_available_balance?: number,
+    prev_saving_name?: string | null,
+    new_saving_name?: string | null,
 };
 
 

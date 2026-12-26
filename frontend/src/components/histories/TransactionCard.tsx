@@ -149,11 +149,54 @@ const TransactionCard = ({
         )
     }
 
+    const EditSaving = () => {
+        const detail = transaction_data.transaction_detail;
+        const prevAmount = Number(detail.prev_amount ?? 0);
+        const newAmount = Number(detail.new_amount);
+        const previousName = detail.prev_saving_name;
+        const newName = detail.new_saving_name;
+        const savingLabel = previousName && newName && previousName !== newName
+            ? `${previousName} → ${newName}`
+            : newName ?? previousName ?? 'Saving';
+
+        return (
+            <div className="flex items-center justify-between px-2">
+                <div className="dark:text-white flex items-center py-4">
+                    <span className="text-2xl font-bold text-white px-1 rounded-full mr-2">
+                        <VscSettings className="text-orange-500" />
+                    </span>
+                    <div className="flex flex-col">
+                        <p className="text-sm font-semibold md:text-base">EDIT SAVING</p>
+                        <p className="text-xs leading-2.5 text-gray-400 font-semibold md:text-base">
+                            {savingLabel} · {bank_name}
+                        </p>
+                    </div>
+                </div>
+                <div className="text-right">
+                    <strong className={prevAmount <= newAmount ? 'text-green-500' : 'text-red-500'}>
+                        {prevAmount < newAmount && '+'}
+                        <NumberFlow
+                            value={Number(detail.delta_amount)}
+                            currency="PHP"
+                            style="currency"
+                        />
+                    </strong>
+                    <div className="flex items-center justify-end gap-2 text-sm">
+                        <NumberFlow value={prevAmount} currency="PHP" style="currency" />
+                        <FaArrowRightLong />
+                        <NumberFlow value={newAmount} currency="PHP" style="currency" />
+                    </div>
+                </div>
+            </div>
+        );
+    };
+
 
     const Card: Record<string, ReactNode>= {
         'deposit': <Deposit/>,
         'activity': <Activity/>,
-        'edit':<Edit/>
+        'edit':<Edit/>,
+        'edit saving': <EditSaving />,
     }
  
     return Card[transaction_data.transaction_type];
